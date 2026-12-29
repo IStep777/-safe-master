@@ -1999,7 +1999,12 @@
         <div id="leaderboardTitle" class="modal-title">Лучшие мастера</div>
         <button class="modal-close" type="button" data-close-modal="leaderboardModal" aria-label="Закрыть">×</button>
       </div>
-      <div class="modal-body">
+  	<div class="modal-body">
+        <div id="leaderboardTabs" style="display:flex;gap:8px;margin-bottom:12px;">
+          <button type="button" class="secondary-button" data-lb-tab="normal" style="flex:1;min-height:36px;padding:6px 8px;font-size:12px;">Нормал</button>
+          <button type="button" class="secondary-button" data-lb-tab="hard" style="flex:1;min-height:36px;padding:6px 8px;font-size:12px;">Хард</button>
+          <button type="button" class="secondary-button" data-lb-tab="impossible" style="flex:1;min-height:36px;padding:6px 8px;font-size:12px;">Невозможно</button>
+        </div>
         <div id="percentileBox" class="percentile-box hidden"></div>
         <div id="leaderboardList" class="leaderboard-list"></div>
       </div>
@@ -5876,22 +5881,55 @@ update(now = performance.now()) {
        LEADERBOARD MANAGER
        ============================================================ */
 
-    const LeaderboardManager = {
-      demoBots: [
-        ["ShadowAgent", 985420000],
-        ["КвантовыйКот", 870550000],
-        ["ProfessorX", 731200000],
-        ["ЛовкийЛис", 528900000],
-        ["ЗолотойКлюч", 420500000],
-        ["МастерТени", 318240000],
-        ["Искра", 275930000],
-        ["СекретныйАгент", 220430000],
-        ["НеоновыйКот", 158700000],
-        ["Agent007", 105300000]
-      ],
+	const LeaderboardManager = {
+      activeTab: null,
 
-      createDemoEntries() {
-        const entries = this.demoBots.map(([name, score], index) => ({
+      demoBotsByDifficulty: {
+        normal: [
+          ["ShadowAgent", 1250000],
+          ["КвантовыйКот", 980000],
+          ["ProfessorX", 760000],
+          ["ЛовкийЛис", 540000],
+          ["ЗолотойКлюч", 410000],
+          ["МастерТени", 320000],
+          ["Искра", 240000],
+          ["СекретныйАгент", 180000],
+          ["НеоновыйКот", 125000],
+          ["Agent007", 85000]
+        ],
+        hard: [
+          ["ShadowAgent", 18500000],
+          ["КвантовыйКот", 14200000],
+          ["ProfessorX", 11000000],
+          ["ЛовкийЛис", 8400000],
+          ["ЗолотойКлюч", 6200000],
+          ["МастерТени", 4500000],
+          ["Искра", 3100000],
+          ["СекретныйАгент", 2200000],
+          ["НеоновыйКот", 1500000],
+          ["Agent007", 950000]
+        ],
+        impossible: [
+          ["ShadowAgent", 480000000],
+          ["КвантовыйКот", 365000000],
+          ["ProfessorX", 270000000],
+          ["ЛовкийЛис", 195000000],
+          ["ЗолотойКлюч", 140000000],
+          ["МастерТени", 98000000],
+          ["Искра", 68000000],
+          ["СекретныйАгент", 45000000],
+          ["НеоновыйКот", 29000000],
+          ["Agent007", 18000000]
+        ]
+      },
+
+      createDemoEntries(difficultyId = "normal") {
+        const bots = this.demoBotsByDifficulty[difficultyId] || this.demoBotsByDifficulty.normal;
+        const maxBotScore = bots[bots.length - 1][1];
+        const minScore = difficultyId === "normal" ? 20 : difficultyId === "hard" ? 200 : 1500;
+        const playerScore = Math.max(0, Utils.floor(GameState.data.difficulties[difficultyId]?.earnedCoins || 0));
+
+        const entries = bots.map(([name, score], index) => ({
           rank: index + 1,
           name,
           score,
@@ -5903,8 +5941,8 @@ update(now = performance.now()) {
             rank: index + 11,
             name: `Агент-${String(index + 1).padStart(3, "0")}`,
             score: Math.max(
-              100,
-              Math.floor(102000000 / (index + 1) + (index % 7) * 113)
+              minScore,
+              Math.floor((maxBotScore * 0.92) / (1 + index * 0.08) + (index % 7) * (minScore / 2))
             ),
             player: false
           });
@@ -5913,7 +5951,7 @@ update(now = performance.now()) {
         entries.push({
           rank: 0,
           name: "Вы",
-          score: GameState.data.totalCoins,
+          score: playerScore,
           player: true
         });
 
@@ -6006,17 +6044,19 @@ update(now = performance.now()) {
         );
       },
 
- 	async getEntries() {
+	 async getEntries(difficultyId = this.activeTab || GameState.data.currentDifficulty) {
+        this.activeTab = difficultyId;
         await this.submitScore();
 
         if (RuntimeState.localMode || !RuntimeState.sdk?.leaderboards?.getEntries) {
-          const entries = this.createDemoEntries();
+          const entries = this.createDemoEntries(difficultyId);
           const player = entries.find(entry => entry.player);
 
           return {
             entries: entries.slice(0, 10),
             player,
             percentile: this.calculateLocalPercentile(entries),
+            difficultyId,
             demo: false
           };
         }
@@ -6053,9 +6093,12 @@ update(now = performance.now()) {
           demo: false
         };
       },
-
-      async renderModal() {
-        const data = await this.getEntries();
+ 	async renderModal(difficultyId = this.activeTab || GameState.data.currentDifficulty) {
+        const data = await this.getEntries(difficultyId);
+        document.querySelectorAll("[data-lb-tab]").forEach(btn => {
+          const isCurrent = btn.dataset.lbTab === difficultyId;
+          btn.className = isCurrent ? "primary-button" : "secondary-button";
+        });
         UIManager.renderLeaderboard(data);
       }
     };
@@ -7215,10 +7258,16 @@ update(now = performance.now()) {
             }
           }
 
+          if (target.dataset.lbTab) {
+            LeaderboardManager.renderModal(target.dataset.lbTab);
+            AudioManager.play("uiClick");
+            return;
+          }
+
           if (target.id === "leaderboardButton") {
             PauseManager.add("BLOCKING_MODAL");
             UIManager.openModal("leaderboardModal");
-            LeaderboardManager.renderModal();
+            LeaderboardManager.renderModal(GameState.data.currentDifficulty);
           }
 
           if (target.id === "refreshLeaderboardButton") {
