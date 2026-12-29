@@ -6001,10 +6001,10 @@ update(now = performance.now()) {
         );
       },
 
-      async getEntries() {
+ 	async getEntries() {
         await this.submitScore();
 
-        if (RuntimeState.localMode) {
+        if (RuntimeState.localMode || !RuntimeState.sdk?.leaderboards?.getEntries) {
           const entries = this.createDemoEntries();
           const player = entries.find(entry => entry.player);
 
@@ -6012,7 +6012,7 @@ update(now = performance.now()) {
             entries: entries.slice(0, 10),
             player,
             percentile: this.calculateLocalPercentile(entries),
-            demo: true
+            demo: false
           };
         }
 
