@@ -1831,12 +1831,12 @@
 
       <!-- Main lock -->
       <section id="lockPanel" class="panel lock-panel">
-        <div class="lock-header">
-          <div>
-            <div id="activeSafeName" class="active-safe-name">Тренировочный ящик</div>
+        <div class="lock-header" style="min-height:66px;align-items:flex-start;">
+          <div style="min-width:0;flex:1;">
+            <div id="activeSafeName" class="active-safe-name" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Тренировочный ящик</div>
             <div id="activeSafeRank" class="active-safe-rank">Ранг 1 · +0% к награде</div>
           </div>
-          <div id="safePriceLabel" class="panel-subtitle">Первый сейф бесплатно</div>
+          <div id="safePriceLabel" class="panel-subtitle" style="flex:0 0 auto;text-align:right;white-space:nowrap;">Первый сейф бесплатно</div>
         </div>
 
         <div class="rank-progress">
@@ -1865,12 +1865,15 @@
             <span id="laserTimer" class="boost-timer"></span>
           </button>
 
-          <div class="automation-row">
-            <span>
-              Авто-взломщик:
-              <strong id="automationLabel">ВЫКЛ</strong>
-            </span>
-            <button id="automationToggle" class="toggle" type="button" aria-label="Переключить авто-отмычку"></button>
+          <div class="automation-row" style="gap:12px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span>Авто-взломщик: <strong id="automationLabel">ВЫКЛ</strong></span>
+              <button id="automationToggle" class="toggle" type="button" aria-label="Переключить авто-взломщика"></button>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span>Авто-покупка: <strong id="autoBuyLabel">ВКЛ</strong></span>
+              <button id="autoBuyToggle" class="toggle active" type="button" aria-label="Переключить авто-покупку сейфа"></button>
+            </div>
           </div>
         </div>
       </section>
@@ -1939,10 +1942,22 @@
   </div>
 
   <!-- Shop modal -->
-  <div id="shopModal" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="shopTitle">
+   <div id="shopModal" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="shopTitle">
     <div class="modal">
       <div class="modal-header">
-        <div id="shopTitle" class="modal-title">Мастерская навыков</div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div id="shopTitle" class="modal-title">Мастерская навыков</div>
+          <span class="currency-badge" style="padding:4px 10px;font-size:13px;">🪙 <strong id="shopCoinsValue">0</strong></span>
+        </div>
+        <button class="modal-close" type="button" data-close-modal="shopModal" aria-label="Закрыть">×</button>
+      </div>
+      </div><div id="shopModal" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="shopTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div id="shopTitle" class="modal-title">Мастерская навыков</div>
+          <span class="currency-badge" style="padding:4px 10px;font-size:13px;">🪙 <strong id="shopCoinsValue">0</strong></span>
+        </div>
         <button class="modal-close" type="button" data-close-modal="shopModal" aria-label="Закрыть">×</button>
       </div>
       <div class="modal-body">
@@ -2672,6 +2687,7 @@
         gameCompleted: false,
 
         autoEnabled: false,
+        autoBuyEnabled: true,
 
         skills: {
           autoLockpick: 0,
@@ -2966,6 +2982,7 @@
         result.activePlayTime = Math.max(0, Utils.finiteNumber(raw.activePlayTime));
         result.gameCompleted = Boolean(raw.gameCompleted);
         result.autoEnabled = Boolean(raw.autoEnabled);
+        result.autoBuyEnabled = raw.autoBuyEnabled !== false;
 
         if (raw.skills && typeof raw.skills === "object") {
           for (const skillId of Object.keys(result.skills)) {
@@ -3331,15 +3348,28 @@
         safeLevel,
         difficultyId = GameState.data.currentDifficulty
       ) {
+        const state = GameState.data.difficulties[difficultyId];
+        const basePrice = this.getSafePrice(safeLevel, difficultyId);
+
         if (
           difficultyId === "normal" &&
           safeLevel === CONFIG.STARTING_SAFE_LEVEL &&
-          !GameState.data.difficulties.normal.freeFirstUsed
+          !state.freeFirstUsed
         ) {
           return CONFIG.STARTER_FREE_SAFE_PRICE;
         }
 
-        return this.getSafePrice(safeLevel, difficultyId);
+        if (
+          CONFIG.STARTER_SAFETY_NET &&
+          safeLevel === 1 &&
+          state &&
+          !state.activeSafe &&
+          state.coins < basePrice
+        ) {
+          return CONFIG.STARTER_FREE_SAFE_PRICE;
+        }
+
+        return basePrice;
       },
 
       getBaseLockpickPrice(lockpickLevel) {
@@ -4052,6 +4082,13 @@
         this.syncFromActiveSafe();
         RuntimeState.lock.phase = "OPENING";
 
+        if (GameState.data.autoBuyEnabled !== false) {
+          const buyResult = this.buySelectedSafe({ freeSafetyNet: true });
+          if (buyResult.ok) {
+            RuntimeState.lock.phase = "OPENING";
+          }
+        }
+
         SaveManager.save(true);
 
         return {
@@ -4120,6 +4157,7 @@
       ensureSafe() {
         if (!this.canOperate()) return false;
         if (GameState.difficulty.activeSafe) return true;
+        if (GameState.data.autoBuyEnabled === false) return false;
 
         const selectedLevel = GameState.difficulty.selectedSafe;
         const price = Economy.getSafePriceForPurchase(
@@ -4633,7 +4671,7 @@ update(now = performance.now()) {
         ) {
           const current = GameState.getOpened("hard", 5);
           return {
-            text: `Открой 15 квантовых сейфов на Харде. ${current}/40`,
+            text: `Открой 15 квантовых сейфов на Харде. ${current}/15`,
             current,
             target: 15
           };
@@ -6397,18 +6435,24 @@ update(now = performance.now()) {
         RuntimeState.ui.openModalId = null;
       },
 
-      showToast(title, message, type = "info", duration = 3000) {
+	showToast(title, text, type = "info", duration = 2600) {
         const layer = this.el("toastLayer");
         if (!layer) return;
 
-        const toast = document.createElement("div");
-        const id = ++RuntimeState.ui.toastSequence;
+        layer.querySelectorAll(".toast").forEach(item => {
+          if (item.dataset.title === title) {
+            item.remove();
+          }
+        });
 
+        RuntimeState.ui.toastSequence += 1;
+        const toast = document.createElement("div");
         toast.className = `toast ${type}`;
-        toast.dataset.toastId = String(id);
+        toast.dataset.title = title;
+        toast.dataset.toastId = String(RuntimeState.ui.toastSequence);
         toast.innerHTML = `
           <div class="toast-title">${title}</div>
-          <div class="toast-text">${message}</div>
+          <div class="toast-text">${text}</div>
         `;
 
         layer.appendChild(toast);
@@ -6558,12 +6602,12 @@ update(now = performance.now()) {
           GameState.data.currentDifficulty
         );
 
-        this.text(
+                this.text(
           "safePriceLabel",
           state.activeSafe
-            ? "Сейф куплен · стоимость не сгорит"
+            ? "Сейф в работе"
             : price === 0
-              ? "Первый сейф бесплатно"
+              ? "Бесплатно"
               : `${Utils.formatNumber(price)} 🪙`
         );
 
@@ -6622,7 +6666,7 @@ update(now = performance.now()) {
           : `Купить сейф · ${Utils.formatNumber(price)} 🪙`;
       },
 
-      refreshAutomation() {
+	refreshAutomation() {
         const owned = GameState.getSkill("autoLockpick") > 0;
         const enabled = owned && GameState.data.autoEnabled;
         const toggle = this.el("automationToggle");
@@ -6635,6 +6679,13 @@ update(now = performance.now()) {
         if (toggle) {
           toggle.classList.toggle("active", enabled);
           toggle.disabled = !owned;
+        }
+
+        const autoBuyEnabled = GameState.data.autoBuyEnabled !== false;
+        const autoBuyToggle = this.el("autoBuyToggle");
+        this.text("autoBuyLabel", autoBuyEnabled ? "ВКЛ" : "ВЫКЛ");
+        if (autoBuyToggle) {
+          autoBuyToggle.classList.toggle("active", autoBuyEnabled);
         }
       },
 
@@ -6896,6 +6947,7 @@ update(now = performance.now()) {
       },
 
       renderShopModal() {
+        this.text("shopCoinsValue", Utils.formatNumber(GameState.difficulty.coins));
         const grid = this.el("shopGrid");
         if (!grid) return;
 
@@ -7131,6 +7183,12 @@ update(now = performance.now()) {
             UIManager.refreshAll();
           }
 
+          if (target.id === "autoBuyToggle") {
+            GameState.data.autoBuyEnabled = !(GameState.data.autoBuyEnabled !== false);
+            SaveManager.save(true);
+            UIManager.refreshAll();
+          }
+
           if (target.id === "laserButton") {
             if (!AdsManager.isLaserActive()) {
               AdsManager.showRewardedVideo();
@@ -7331,7 +7389,7 @@ update(now = performance.now()) {
           return;
         }
 
-        const result = LockEngine.buySelectedSafe();
+        const result = LockEngine.buySelectedSafe({ freeSafetyNet: true });
 
         if (!result.ok) {
           if (result.reason === "not_enough_coins") {
