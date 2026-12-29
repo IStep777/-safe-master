@@ -3978,10 +3978,11 @@
           GameState.data.statistics.autoSuccesses += 1;
         }
 
-        if (activeSafe.completedPins >= activeSafe.requiredPins) {
+	  if (activeSafe.completedPins >= activeSafe.requiredPins) {
           return this.completeSafe({
             source,
             critical: isCritical,
+            addedPins,
             now
           });
         }
@@ -3997,6 +3998,7 @@
           ok: true,
           completed: false,
           critical: isCritical,
+          addedPins,
           pins: activeSafe.completedPins,
           requiredPins: activeSafe.requiredPins
         };
@@ -4031,7 +4033,7 @@
         };
       },
 
-      completeSafe({ source, critical = false, now = performance.now() }) {
+      completeSafe({ source, critical = false, addedPins = 1, now = performance.now() }) {
         const state = GameState.difficulty;
         const difficultyId = GameState.data.currentDifficulty;
         const activeSafe = state.activeSafe;
@@ -4088,6 +4090,7 @@
           safeLevel,
           reward,
           critical,
+          addedPins,
           source
         };
       }
@@ -4108,12 +4111,13 @@
           !RuntimeState.pausedReasons.size;
       },
 
-      toggle() {
+	toggle() {
         if (!this.isOwned()) {
           return false;
         }
 
         GameState.data.autoEnabled = !GameState.data.autoEnabled;
+        GameState.data.autoBuyEnabled = GameState.data.autoEnabled;
 
         if (GameState.data.autoEnabled) {
           this.scheduleNextAttempt();
@@ -4248,7 +4252,7 @@ update(now = performance.now()) {
         if (result.ok) {
           AudioManager.play(result.critical ? "critical" : "pinClick");
           if (result.critical) {
-            UIManager.showToast("Критический удар!", `Авто-взлом открыл пинов: ${result.pins}/${result.requiredPins}`, "success", 1400);
+            UIManager.showToast("Критический удар!", `Авто-взлом: +${result.addedPins} пин. (${result.pins}/${result.requiredPins})`, "success", 1400);
           }
           UIManager.refreshAll();
         }
@@ -4310,8 +4314,9 @@ update(now = performance.now()) {
         GameState.data.skills[skillId] = result.targetLevel;
         GameState.data.statistics.totalSkillExpenses += result.price;
 
-        if (skillId === "autoLockpick" && result.targetLevel === 1) {
+	if (skillId === "autoLockpick" && result.targetLevel === 1) {
           GameState.data.autoEnabled = true;
+          GameState.data.autoBuyEnabled = true;
           StoryManager.checkTriggers();
         }
 
@@ -7457,10 +7462,10 @@ update(now = performance.now()) {
                 : "pinSuccess3"
           );
 
- 	if (result.critical) {
-            AudioManager.play("critical");
-            UIManager.showToast("Критический удар!", `Сразу открыто пинов: ${result.pins}/${result.requiredPins}`, "success", 1600);
-          }
+	if (result.critical) {
+          AudioManager.play("critical");
+          UIManager.showToast("Критический удар!", `+${result.addedPins} пин. (${result.pins}/${result.requiredPins})`, "success", 1600);
+        }
 
           UIManager.refreshAll();
         }
@@ -7469,6 +7474,9 @@ update(now = performance.now()) {
       handleSafeOpened(result) {
         AudioManager.play("safeOpened");
         AudioManager.play(result.critical ? "critical" : "coinReward");
+        if (result.critical) {
+          UIManager.showToast("Критический прорыв!", `+${result.addedPins} пин. — сейф вскрыт до конца!`, "success", 1800);
+        }
 
         EffectsManager.safeOpened(result);
         UIManager.flyCoins(
