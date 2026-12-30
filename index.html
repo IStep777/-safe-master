@@ -1870,18 +1870,18 @@
               <span>Авто-взломщик: <strong id="automationLabel">ВЫКЛ</strong></span>
               <button id="automationToggle" class="toggle" type="button" aria-label="Переключить авто-взломщика"></button>
             </div>
-            <div style="display:flex;align-items:center;gap:8px;">
-              <span>Авто-покупка: <strong id="autoBuyLabel">ВКЛ</strong></span>
+         <div style="display:flex;align-items:center;gap:8px;">
+              <span>Авто-покупка: <strong id="autoBuyLabel">ВКЛВКЛ</strong></span>
               <button id="autoBuyToggle" class="toggle active" type="button" aria-label="Переключить авто-покупку сейфа"></button>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Skills -->
+  <!-- Skills -->
       <aside class="panel skill-panel">
         <div class="panel-header">
-          <div class="panel-title">Навыки</div>
+          <div class="panel-title">le">Навыки</div>
           <button id="openShopButton" class="panel-subtitle" type="button">Открыть магазин</button>
         </div>
 
@@ -1897,10 +1897,7 @@
       </aside>
     </section>
 
-    <footer class="taskbar">
-      <div class="task-content">
-        <div class="task-label">Задание Связного</div>
-        <div id="taskText" class="task-text">Открой 3 тренировочных ящика</div>
+    <footer class="taskbar" style="border-top:2px solid rgba(255,213,74,.45);background:linear-gradient(90deg, rgba(255,213,74,.1 id="taskText" class="task-text">Открой 3 тренировочных ящика</div>
       </div>
       <div class="task-progress">
         <div id="taskProgressFill" class="task-progress-fill"></div>
@@ -1960,8 +1957,32 @@
     </div>
   </div>
 
+  <!-- Safes modal (mobile) -->
+  <div id="safesModal" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="safesModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div id="safesModalTitle" class="modal-title">Выбор сейфа</div>
+          <span class="currency-badge" style="padding:4px 10px;font-size:13px;">🪙 <strong id="safesCoinsValue">0</strong></span>
+        </div>
+        <button class="modal-close" type="button" data-close-modal="safesModal" aria-label="Закрыть">×</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+        <div id="mobileSafeList" style="display:flex;flex-direction:column;gap:8px;"></div>
+        <div style="padding-top:10px;border-top:1px solid rgba(76,104,148,.35);display:flex;flex-direction:column;gap:8px;">
+          <div id="mobilePickInfo" class="pick-info">Текущая отмычка: УР. 1</div>
+          <button id="mobileBuyLockpickButton" class="shop-buy" style="min-height:42px;font-size:12px;" type="button">Купить Отмычку II</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="secondary-button" type="button" data-close-modal="safesModal">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Collection modal -->
   <div id="collectionModal" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="collectionTitle">
+
     <div class="modal">
       <div class="modal-header">
         <div id="collectionTitle" class="modal-title">Коллекция трофеев</div>
