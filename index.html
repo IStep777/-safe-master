@@ -125,7 +125,8 @@
       transition: opacity .35s ease, visibility .35s ease;
     }
 
-    #loadingScreen.is-hidden {
+ 	#loadingScreen.is-hidden {
+      display: none !important;
       opacity: 0;
       visibility: hidden;
       pointer-events: none;
@@ -7778,7 +7779,13 @@ update(now = performance.now()) {
 
       SDKManager.ready();
 
-      setTimeout(() => {
+	const finishLoading = () => {
+        const loading = UIManager.el("loadingScreen");
+        if (loading) {
+          loading.classList.add("is-hidden");
+          loading.style.display = "none";
+        }
+
         const offlineShown = OfflineManager.showIfNeeded();
 
         if (offlineShown) {
@@ -7786,10 +7793,11 @@ update(now = performance.now()) {
           UIManager.el("gameScreen")?.classList.remove("hidden");
           RuntimeState.gameStarted = true;
         } else {
-          UIManager.el("loadingScreen")?.classList.add("is-hidden");
           UIManager.el("startScreen")?.classList.remove("is-hidden");
         }
-      }, 350);
+      };
+
+      requestAnimationFrame(() => setTimeout(finishLoading, 120));
 
       RuntimeState.pausedReasons.delete("INITIALIZATION");
       GameLoop.start();
