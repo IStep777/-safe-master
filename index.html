@@ -6632,17 +6632,19 @@ update(now = performance.now()) {
             const openedText = req && req.requiredOpened > 0
               ? ` (вскрытий: ${req.currentOpened}/${req.requiredOpened})`
               : "";
-            btn.textContent = `Отмычка УР. ${nextLvl} · ${Utils.formatNumber(check.price)} 🪙${openedText}`;
+                    btn.textContent = `Отмычка УР. ${nextLvl} · ${Utils.formatNumber(check.price)} 🪙${openedText}`;
             btn.disabled = !check.ok;
           }
         });
-      
+      },
 
       isSafeAvailable(safeLevel) {
         return ProgressManager.isSafeAvailable(safeLevel);
       },
 
       refreshActiveSafe() {
+
+     
         const state = GameState.difficulty;
         const safeLevel = state.activeSafe?.type || state.selectedSafe;
         const safe = SAFE_DATA[safeLevel];
